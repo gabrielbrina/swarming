@@ -1,0 +1,28 @@
+# Exemplo de Conselho Multi-Modelo (Astra + Grok + DeepSeek)
+concurrency: 6
+timeout_sec: 90
+
+agents:
+  - id: astra-architect
+    provider: codex
+    effort: medium
+    role: "Staff Software Architect avaliando arquitetura, simplicidade e riscos técnicos"
+
+  - id: astra-product
+    provider: codex
+    effort: medium
+    role: "Product Strategist avaliando diferenciação real e conversão"
+
+  - id: grok-redteam
+    provider: grok
+    role: "Red-teamer implacável identificando hype, ruído e o que cortar imediatamente"
+
+  - id: deepseek-security
+    provider: opencode
+    model: opencode-go/deepseek-v4.1-flash
+    role: "Auditor de segurança, privacidade e modos de falha silenciosos"
+
+  - id: deepseek-contrarian
+    provider: opencode
+    model: opencode-go/deepseek-v4.1-flash
+    role: "Advogado do Diabo explicando por que este plano pode falhar em 90 dias"
