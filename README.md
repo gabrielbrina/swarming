@@ -1,80 +1,57 @@
-# swarming — Guia & Runner Multi-Modelo Local (Gemini · GPT/Astra · OpenCode · Grok)
+# swarming
 
-Referência prática e reutilizável para orquestrar **conselhos multi-modelo** e **swarms paralelos (10–50 agentes)** a partir de qualquer projeto em `~/code/`, aproveitando as cotas já instaladas nesta máquina (monitoradas em tempo real na barra do Omarchy via `~/.config/omarchy/bar/scripts/gemini-limits`).
+Local **multi-model CLI council & parallel swarm runner** for orchestrating **OpenCode (`opencode-go/*`)**, **OpenAI Codex (`gpt-6.2-astra`)**, and **Grok** from any repository using your existing CLI subscriptions.
 
----
-
-## 1. Matriz Rápida de Modelos & Comandos Exatos (Testados nesta Máquina)
-
-| Provedor / CLI | Binário correto | Modelo principal | Melhor uso | Comando headless testado |
-| :--- | :--- | :--- | :--- | :--- |
-| **OpenCode Go** | `~/.local/share/mise/shims/opencode` | `opencode-go/deepseek-v4.1-flash` (`deepseek-v4-pro`, `qwen3.8-max`, `kimi-k3.1-pro`, `glm-5.4`) | **Swarms massivos (20–50 agentes)**, red-teaming amplo por personas, auditorias paralelas (~8s/agente) | `~/.local/share/mise/shims/opencode run -m opencode-go/deepseek-v4.1-flash "<prompt>"` |
-| **GPT / Codex** | `codex` | `gpt-6.2-astra` | **Conselho estratégico (3–5 especialistas)**, decisões arquiteturais, trade-offs profundos | `codex exec --skip-git-repo-check -c model_reasoning_effort="medium" "<prompt>"` |
-| **Grok** | `grok` | Grok (SuperGrok) | **Corte editorial implacável**, red-team anti-hype, dinâmica de X/distribuição, detectar over-engineering | `grok --no-memory --disable-web-search --max-turns 1 --no-subagents --permission-mode dontAsk -p "<prompt>"` |
-| **Gemini / Antigravity** | `agy` / `gemini` | Gemini 4 Neon / Pro | **Coordenação geral**, execução de ferramentas (browser/arquivos/código) e síntese final do conselho | Nativo na sessão Antigravity (ou `gemini -p "<prompt>"` via CLI) |
+> Versão em Português: [README.pt-BR.md](README.pt-BR.md)
 
 ---
 
-## 2. Armadilhas Reais Já Resolvidas (Leia Antes de Rodar)
+## Why
 
-1. **OpenCode — dois binários no `PATH`:**
-   - `~/.opencode/bin/opencode` é um binário antigo que falha com `Database is not empty and has no session table`.
-   - **Sempre use** `~/.local/share/mise/shims/opencode` (instalado via `mise`).
-   - Liste modelos atualizados com: `~/.local/share/mise/shims/opencode models`.
-2. **Grok — travamento em modo headless:**
-   - Sem `--max-turns 1 --permission-mode dontAsk --disable-web-search`, o Grok pode tentar chamar ferramentas/MCP e ficar travado aguardando aprovação em background.
-   - Sempre passe `--no-memory --disable-web-search --max-turns 1 --no-subagents --permission-mode dontAsk -p "..."` para respostas puras em 10–15s.
-3. **Codex (`gpt-6.2-astra`) — tempo de raciocínio:**
-   - O padrão `xhigh` pode levar 1–2 min por chamada. Para conselhos paralelos rápidos (15–22s), passe `-c model_reasoning_effort="medium"`.
-   - Fora de repos git, passe `--skip-git-repo-check`.
-4. **Concorrência segura em swarms:**
-   - Para 20–50 agentes no OpenCode (`deepseek-v4.1-flash`), use `CONCURRENCY = 6` a `8` (evita lock no SQLite do OpenCode e rate limit).
-   - Para Codex (`gpt-6.2-astra`), rode 3–5 instâncias em paralelo.
+Different frontier and fast models have orthogonal blind spots. Instead of relying on a single model in a loop, `swarming` lets you run:
+- **Multi-Model Councils (3–5 agents):** orthogonal specialist roles across Codex (`gpt-6.2-astra`), Grok (red-team), and DeepSeek (`opencode-go/deepseek-v4.1-flash`) for architecture, product, and positioning decisions.
+- **Parallel Audit Swarms (20–100 agents):** bounded `asyncio.Semaphore` fan-out over cheap/fast models to surface blind spots across large specs or plans in ~1–2 minutes.
 
----
-
-## 3. Padrões de Orquestração Recomendados
-
-### Padrão A — Conselho Multi-Modelo (Alta Qualidade, Baixo Ruído)
-Ideal para decisões de produto, arquitetura, posicionamento ou revisão crítica:
-- **3× Astra (`gpt-6.2-astra`)** com papéis ortogonais (ex.: *Arquitetura/Produto*, *Estratégia/Negócio*, *Distribuição/UX*).
-- **1× Grok** como *Red-Teamer implacável* (o que cortar, onde há hype ou over-engineering).
-- **1× Gemini (Coordenador)** para cruzar divergências, eliminar redundâncias e transformar em plano executável.
-
-### Padrão B — Swarm Massivo de Auditoria (20–40× DeepSeek via OpenCode)
-Ideal para validar planos completos, specs, código ou riscos de ponta a ponta:
-- Divida em **6–8 clusters** de 4–5 personas ultra-específicas (nunca 40 cópias do mesmo prompt!).
-- Force formato curto e estruturado (ex.: máx. 90 palavras: **1 Ponto cego**, **1 Upgrade não-óbvio**, **1 Corte**).
-- Salve cada saída em `<projeto>/docs/swarm-runs/<data>/` e sintetize apenas o consenso forte + outliers brilhantes.
-
----
-
-## 4. Runner Reutilizável (`swarm.py`)
-
-Use o script genérico [swarm.py](swarm.py) em qualquer projeto de `~/code/`:
+## Quickstart
 
 ```bash
-# Rodar um conselho misto (Astra + Grok + DeepSeek) a partir de um YAML
-python3 ~/code/swarming/swarm.py \
-  --config ~/code/swarming/examples/council.yaml \
-  --context /caminho/do/seu/README.md \
-  --out ./docs/swarm-runs/meu-audit
+python3 swarm.py \
+  --config examples/council.yaml \
+  --context /path/to/your/README.md \
+  --out ./docs/swarm-runs/audit
 ```
 
-### Estrutura do YAML de entrada
+### Example Config (`examples/council.yaml`)
+
 ```yaml
 concurrency: 6
 timeout_sec: 90
+
 agents:
   - id: astra-architect
     provider: codex          # codex | grok | opencode
-    effort: medium           # apenas para codex
-    role: "Staff Architect revisando trade-offs técnicos"
+    effort: medium           # codex reasoning effort
+    role: "Staff Software Architect evaluating simplicity and technical trade-offs"
+
   - id: grok-redteam
     provider: grok
-    role: "Red-teamer implacável apontando over-engineering e o que cortar"
-  - id: ds-security
+    role: "Ruthless red-teamer flagging over-engineering and what to cut"
+
+  - id: deepseek-security
     provider: opencode
     model: opencode-go/deepseek-v4.1-flash
-    role: "Auditor de segurança e privacidade"
+    role: "Security and failure-mode auditor"
 ```
+
+## Supported CLI Runners
+
+| Provider | CLI Command Shape | Best For |
+| :--- | :--- | :--- |
+| **OpenCode Go** | `opencode run -m opencode-go/deepseek-v4.1-flash "<prompt>"` | 20–100 agent parallel audits (~8s/agent, safe at concurrency 6–12) |
+| **OpenAI Codex** | `codex exec --skip-git-repo-check -c model_reasoning_effort="medium" "<prompt>"` | Deep architectural & strategic councils (3–5 specialists) |
+| **Grok** | `grok --no-memory --disable-web-search --max-turns 1 --no-subagents --permission-mode dontAsk -p "<prompt>"` | Anti-hype red-teaming, scope cuts, distribution critique |
+
+## Practical Notes
+- **Bounded concurrency:** keep `concurrency` at `6–12` for OpenCode to avoid local SQLite lock contention and API rate limits.
+- **Headless safety:** Grok runs with `--max-turns 1 --permission-mode dontAsk --disable-web-search` so headless batches never hang waiting on interactive tool approvals.
+- **Structured outputs:** every agent writes its own `<agent-id>.md` plus a consolidated `all_results.json` in `--out`.
